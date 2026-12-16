@@ -2,3 +2,45 @@ people/
 vijender_backup/
 __pycache__/
 .env
+
+# Private member data and local recognition history
+members.json
+joke_history.json
+joke_history.tmp
+*.tmp
+audio_cache/
+audio_settings.json
+
+# Downloaded voice models are large; keep them local
+assets/voices/
+
+# Private member data
+people/
+members.json
+vijender_backup/
+
+# Test and demo files
+test_audio.py
+test_audio.wav
+test_audio.mp3
+bird_detection.py
+yolo11n.pt
+
+# Backups and temporary files
+*_backup.py
+__pycache__/
+*.pyc
+*.log
+*.tmp
+temp/
+cache/
+joke_history.json
+
+# Local environment
+.env
+.venv/
+venv/dashboard_backup_pre_audio/
+
+dashboard_backup_pre_audio/
+*_backup/
+*_backup.py
