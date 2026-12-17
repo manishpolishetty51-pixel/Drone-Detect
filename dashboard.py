@@ -25,12 +25,18 @@ PORTRAIT_H, INFO_H = 520, 278   # live portrait and info block on the right side
 
 # audio controls (canvas coordinates)
 PANEL = (48, 858, 1216, 140)
+SHOW_CONTROLS = False  # set True to bring back the on-screen mute / test / volume bar
 BTN_MUTE, BTN_TEST = (72, 882, 180, 48), (268, 882, 180, 48)      # x, y, w, h
 SLIDERS = {"voice": (540, 926, 300), "background": (900, 926, 300)}  # track x, y, width
 
 CONFIRM_HITS = 3     # recognitions in a row before a card appears
 GRACE = 6.0          # seconds out of view before an encounter ends
 FADE_IN, FADE_OUT = 0.5, 0.4
+GRID_DELAY = 5.0     # quiet seconds after the welcome audio before the attendee grid appears
+GRID_COLS = 4
+GRID_TOP = 110       # grid area (below the header)
+FLY_TIME, PULSE_TIME = 0.9, 1.1   # panel flying into its grid cell, then the cell highlight
+SNAP_H = PORTRAIT_H + 10 + INFO_H
 
 _fonts = {}
 
@@ -110,8 +116,8 @@ def rounded_mask(w, h, r):
 
 
 class Encounter:
-    def __init__(self, name, info, joke, now):
-        self.name, self.info, self.joke = name, info, joke
+    def __init__(self, name, info, now):
+        self.name, self.info = name, info
         self.display = name
         self.born = self.last_seen = now
         self.died = None
@@ -121,11 +127,11 @@ class Encounter:
 
 
 class Dashboard:
-    def __init__(self, directory, jokebook, avatars, registered, audio=None):
+    def __init__(self, directory, avatars, registered, audio=None):
         self.audio = audio
         self._drag = None
         self._ctl = None
-        self.dir, self.jokes, self.avatars, self.registered = directory, jokebook, avatars, registered
+        self.dir, self.avatars, self.registered = directory, avatars, registered
         self.active, self.fading, self.pending = {}, [], {}
         self.presentation = False
         self._static, self._dyn, self._vmask = {}, {}, {}
@@ -133,6 +139,17 @@ class Dashboard:
         self._last = time.time()
         self.featured = None      # name shown on the big right-hand panel
         self._featured_since = 0.0
+        self.attendees = []       # everyone welcomed this session, in arrival order
+        self._last_arrival = self._last_busy = 0.0
+        self._grid = None         # cached (key, bgr, alpha) of the attendee grid
+        self._grid_op = 0.0       # 0..1 fade of the grid
+        self._grid_on = False
+        self._snap = None         # (name, BGR) last fully shown right-hand panel
+        self._fly = None          # running fly-in: dict(name, t0, img)
+        self._pulse = None        # (rect, t0) highlight on the cell that just received a panel
+        self._snap_mask = None
+        self.live_pics = {}       # name -> square camera picture taken when they were last recognised
+        self._pic_ver = {}
 
     # ------------------------------------------------------------ state
     def _update(self, names, now):
@@ -144,14 +161,14 @@ class Dashboard:
             hits, last = self.pending.get(name, (0, now))
             hits = hits + 1 if now - last < 1.5 else 1
             self.pending[name] = (hits, now)
-            if hits >= CONFIRM_HITS:  # confirmed: new encounter gets one fresh joke
+            if hits >= CONFIRM_HITS:  # confirmed: a new encounter starts
                 del self.pending[name]
                 info = self.dir.get(name)
-                joke = ""
-                if info:
-                    joke = self.jokes.next_joke(self.jokes.category_for(info["profession"], info["role"]))
-                enc = self.active[name] = Encounter(name, info, joke, now)
+                enc = self.active[name] = Encounter(name, info, now)
                 enc.display = self.dir.display_name(name)
+                self._last_arrival = now
+                if name not in self.attendees:
+                    self.attendees.append(name)
                 if self.audio:  # once per encounter; the audio side applies the cooldown and queue
                     self.audio.welcome(name, self.dir.spoken_name(name))
         for name, enc in list(self.active.items()):
@@ -191,25 +208,25 @@ class Dashboard:
 
     # ------------------------------------------------------------ featured panel
     def _render_info(self, enc):
-        """Info block that continues the portrait as one card: name, role / company, then the joke."""
+        """Info block that continues the portrait as one card: name, then role / company."""
         img = Image.new("RGBA", (PANEL_W, INFO_H), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         pad, tw = 6, PANEL_W - 12
-        size = 42
+        size = 46 if enc.info else 42
         while size > 26 and d.textlength(enc.display, font=font("bold", size)) > tw:
             size -= 2
         head = [(enc.display, "bold", size, TEXT, size + 6)]
         if enc.info:
             if enc.info["role"]:
-                head.append((enc.info["role"], "bold", 23, ACCENT, 32))
+                head.append((enc.info["role"], "bold", 26, ACCENT, 38))
             if enc.info["company"]:
-                head.append((enc.info["company"], "sans", 20, MUTED, 30))
-            body, kind, indent = (f"{enc.joke}" if enc.joke else ""), "italic", 40
+                head.append((enc.info["company"], "sans", 28, MUTED, 40))
+            body, kind, indent = "", "sans", 0
         else:
             head.append(("Welcome", "bold", 23, ACCENT, 32))
             body, kind, indent = "Welcome to the meeting. It is great to have you here today.", "sans", 0
         head_h = sum(h for *_, h in head)
-        room = INFO_H - 2 * 26 - head_h - 30          # space left for the divider and the joke
+        room = INFO_H - 2 * 26 - head_h - 30          # space left for the welcome text (members without details)
         fs, lines = 30, []
         while fs >= 18:                                 # largest text that still fits fills the block
             lines = wrap(d, body, font(kind, fs), tw - indent)
@@ -218,15 +235,16 @@ class Dashboard:
             fs -= 1
         text_h = len(lines) * int(fs * 1.38)
         y = 8 + max(0, (room - text_h) // 4)           # centre the content, so no empty bottom
+        if not body:                                    # name and company only: centre them in the block
+            y = max((INFO_H - head_h) // 2 - 6, 4)
         for text, k, f, col, h in head:
             d.text((pad, y), fit(d, text, font(k, f), tw), font=font(k, f), fill=col + (255,))
             y += h
-        y += 12
-        d.line((pad, y, PANEL_W - pad, y), fill=(58, 70, 100, 255), width=1)
-        y += 18
-        if enc.info and body:
-            d.text((pad - 2, y - 14), "\u201c", font=font("bold", 72), fill=ACCENT + (255,))
-        for line in lines:
+        if body:
+            y += 12
+            d.line((pad, y, PANEL_W - pad, y), fill=(58, 70, 100, 255), width=1)
+            y += 18
+        for line in (lines if body else []):
             d.text((pad + indent, y), line, font=font(kind, fs), fill=(226, 231, 242, 255))
             y += int(fs * 1.38)
         enc.card = to_patch(img)
@@ -329,7 +347,7 @@ class Dashboard:
     def handle_mouse(self, event, x, y):
         """Mouse input in canvas coordinates: 1 = press, 0 = move, 4 = release."""
         a = self.audio
-        if not a:
+        if not a or not SHOW_CONTROLS:
             return
 
         def inside(r, pad=0):
@@ -384,16 +402,150 @@ class Dashboard:
         return self.featured
 
     @staticmethod
-    def live_crop(frame, box, out_w, out_h):
+    def live_crop(frame, box, out_w, out_h, zoom=3.2):
         """Crop of the camera frame around a face, shaped out_w x out_h and kept fully inside the frame."""
         x, y, w, h = box
         fh, fw = frame.shape[:2]
-        cw = min(max(w * 3.2, 1), fw, fh * out_w / out_h)
+        cw = min(max(w * zoom, 1), fw, fh * out_w / out_h)
         ch = cw * out_h / out_w
         cx, cy = x + w / 2, y + h / 2 + h * 0.5
         x0 = int(min(max(cx - cw / 2, 0), fw - cw))
         y0 = int(min(max(cy - ch / 2, 0), fh - ch))
         return cv2.resize(frame[y0:y0 + int(ch), x0:x0 + int(cw)], (out_w, out_h), interpolation=cv2.INTER_CUBIC)
+
+    # ------------------------------------------------------------ attendee grid
+    def _layout(self, n):
+        gw, gh = W - 96, H - GRID_TOP - 50
+        rows = max(-(-n // GRID_COLS), 1)
+        gap = 24 if rows <= 4 else 12
+        top = 74
+        cw = (gw - (GRID_COLS - 1) * gap) // GRID_COLS
+        ch = min(430, (gh - top - (rows - 1) * gap) // rows)
+        return gw, gh, gap, top, cw, ch
+
+    def _cell_rect(self, i, n):
+        """Cell i of n in canvas coordinates: x, y, w, h."""
+        _, _, gap, top, cw, ch = self._layout(n)
+        return 48 + (i % GRID_COLS) * (cw + gap), GRID_TOP + top + (i // GRID_COLS) * (ch + gap), cw, ch
+
+    def _grid_patch(self, skip=None):
+        """Grid of everyone welcomed so far: photo, name and company, GRID_COLS per row. Cached until it changes.
+        skip: name whose cell is left empty (a panel is still flying in to it)."""
+        entries = []
+        for n in self.attendees:
+            info = self.dir.get(n)
+            entries.append((n, self.dir.display_name(n), (info or {}).get("company", "") or "", self._pic_ver.get(n, 0)))
+        key = (tuple(entries), skip)
+        if self._grid and self._grid[0] == key:
+            return self._grid
+        gw, gh, gap, top, cw, ch = self._layout(len(entries))
+        img = Image.new("RGBA", (W, gh + 0), BG + (255,))
+        d = ImageDraw.Draw(img)
+        d.text((48, 18), f"Present today  \u00b7  {len(entries)}", font=font("bold", 30), fill=TEXT + (255,))
+        for i, (n, name, company, _ver) in enumerate(entries):
+            x = 48 + (i % GRID_COLS) * (cw + gap)
+            y = top + (i // GRID_COLS) * (ch + gap)
+            d.rounded_rectangle((x, y, x + cw, y + ch), 16, fill=CARD + (255,))
+            if n == skip:
+                continue
+            av = self.live_pics.get(n)
+            if av is None:
+                av = self.avatars.get(n)
+            if ch >= 260:                                   # tall card: photo on top, text underneath
+                side = min(cw - 32, ch - 100)
+                px, py = x + (cw - side) // 2, y + 16
+                if av is not None:
+                    ph = Image.fromarray(cv2.cvtColor(cv2.resize(av, (side, side), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB))
+                    mask = Image.new("L", (side * 3, side * 3), 0)
+                    ImageDraw.Draw(mask).rounded_rectangle((0, 0, side * 3 - 1, side * 3 - 1), 36, fill=255)
+                    img.paste(ph, (px, py), mask.resize((side, side), Image.LANCZOS))
+                size = 30
+                while size > 18 and d.textlength(name, font=font("bold", size)) > cw - 24:
+                    size -= 2
+                ty = py + side + 14
+                d.text((x + cw / 2, ty), fit(d, name, font("bold", size), cw - 24), font=font("bold", size), fill=TEXT + (255,), anchor="mt")
+                if company:
+                    d.text((x + cw / 2, ty + size + 8), fit(d, company, font("sans", 21), cw - 24), font=font("sans", 21),
+                           fill=MUTED + (255,), anchor="mt")
+            else:                                           # short card: round photo left, text right
+                dia = ch - 24
+                if av is not None and dia > 8:
+                    img.paste(circle_avatar(av, dia), (x + 12, y + 12), circle_avatar(av, dia))
+                tx = x + 12 + dia + 16
+                size = max(14, min(30, ch // 3))
+                tw = cw - (tx - x) - 12
+                lines = [(fit(d, name, font("bold", size), tw), font("bold", size), TEXT)]
+                if company:
+                    cs = max(12, int(size * 0.75))
+                    lines.append((fit(d, company, font("sans", cs), tw), font("sans", cs), MUTED))
+                total = sum(int(f.size * 1.3) for _, f, _ in lines)
+                ty = y + (ch - total) // 2
+                for text, f, col in lines:
+                    d.text((tx, ty), text, font=f, fill=col + (255,))
+                    ty += int(f.size * 1.3)
+        bgr, alpha = to_patch(img)
+        self._grid = (key, bgr, alpha)
+        return self._grid
+
+    def _update_grid(self, now, dt):
+        """The grid shows once the welcome audio is over and nobody new has appeared for GRID_DELAY seconds."""
+        a = self.audio
+        busy = a.busy if a and a.available else now - self._last_arrival < 3.0
+        if busy:
+            self._last_busy = now
+        want = bool(self.attendees) and now - max(self._last_arrival, self._last_busy) >= GRID_DELAY
+        self._grid_op = min(1.0, self._grid_op + dt / 0.5) if want else max(0.0, self._grid_op - dt / 0.25)
+        if want and not self._grid_on:                      # grid is starting: the right-hand panel flies into its cell
+            if self._snap and self._snap[0] in self.attendees:
+                self._fly = {"name": self._snap[0], "t0": now, "img": self._snap[1]}
+            self._snap = None
+        elif not want:
+            self._fly = self._pulse = None
+        self._grid_on = want
+
+    def _capture_panel(self, canvas, now):
+        """Remember the right-hand panel while it is fully shown, as the picture that later flies into the grid."""
+        enc = self.active.get(self.featured)
+        if (enc is None or enc.box is None or enc.card is None or getattr(enc, "portrait", None) is None
+                or self._grid_op > 0 or now - max(enc.born, self._featured_since) <= FADE_IN):
+            return
+        y = PANEL_Y + 40
+        self._snap = (enc.name, canvas[y:y + SNAP_H, PANEL_X:PANEL_X + PANEL_W].copy())
+
+    def _draw_fly(self, canvas, now):
+        """Shrinks the captured panel into its grid cell (the existing cell when the person is already listed)."""
+        n = len(self.attendees)
+        fly = self._fly
+        if fly:
+            p = (now - fly["t0"]) / FLY_TIME
+            i = self.attendees.index(fly["name"])
+            dst = self._cell_rect(i, n)
+            if p >= 1:
+                self._fly, self._pulse = None, (dst, now)
+            else:
+                e = ease(p)
+                src = (PANEL_X, PANEL_Y + 40, PANEL_W, SNAP_H)
+                x, y, w, h = (a + (b - a) * e for a, b in zip(src, dst))
+                img = fly["img"]
+                sh, sw = img.shape[:2]
+                sc = min(w / sw, h / sh)
+                nw, nh = max(int(sw * sc), 2), max(int(sh * sc), 2)
+                if self._snap_mask is None or self._snap_mask.shape[:2] != (sh, sw):
+                    self._snap_mask = rounded_mask(sw, sh, 18)
+                small = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA).astype(np.float32)
+                mask = cv2.resize(self._snap_mask, (nw, nh), interpolation=cv2.INTER_AREA)[..., None]
+                blend(canvas, small, mask, int(x + (w - nw) / 2), int(y + (h - nh) / 2),
+                      1.0 if p < 0.6 else 1 - (p - 0.6) / 0.4)
+        if self._pulse:
+            (x, y, w, h), t0 = self._pulse
+            k = (now - t0) / PULSE_TIME
+            if k >= 1:
+                self._pulse = None
+            else:
+                img = Image.new("RGBA", (w + 16, h + 16), (0, 0, 0, 0))
+                ImageDraw.Draw(img).rounded_rectangle((4, 4, w + 11, h + 11), 20, outline=ACCENT + (255,), width=5)
+                bgr, alpha = to_patch(img)
+                blend(canvas, bgr, alpha, x - 8, y - 8, 1 - ease(k))
 
     # ------------------------------------------------------------ public
     def render(self, frame, detections):
@@ -404,10 +556,24 @@ class Dashboard:
         for box, n in detections:
             if n in self.active:
                 self.active[n].box = box
+        for n, e in self.active.items():  # one fresh camera picture per visit, shown in the attendee grid
+            if e.box is not None and getattr(e, "pic", None) is None and now - e.last_seen < 1.0:
+                e.pic = self.live_crop(frame, e.box, 320, 320, zoom=2.6)
+                self.live_pics[n] = e.pic
+                self._pic_ver[n] = self._pic_ver.get(n, 0) + 1
         self._pick_featured(now)
         canvas = self._static_layer().copy()
         self._draw_clock(canvas)
         self._draw_video(canvas, frame, detections)
-        self._draw_featured(canvas, frame, now)
-        self._draw_controls(canvas)
+        if self._fly is None:  # while it flies into the grid the panel is drawn by _draw_fly instead
+            self._draw_featured(canvas, frame, now)
+        self._capture_panel(canvas, now)
+        self._update_grid(now, dt)
+        if self._grid_op > 0:
+            fly = self._fly
+            hide = fly["name"] if fly and now - fly["t0"] < FLY_TIME * 0.6 else None
+            _, bgr, alpha = self._grid_patch(hide)
+            blend(canvas, bgr, alpha, 0, GRID_TOP, ease(self._grid_op))
+            self._draw_fly(canvas, now)
+        # audio control bar (buttons/sliders) is hidden; M and T keys still work
         return canvas

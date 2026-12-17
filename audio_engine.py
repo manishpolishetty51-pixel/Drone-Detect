@@ -29,20 +29,26 @@ AUDIO_TYPES = (".mp3", ".wav", ".ogg", ".flac")
 CACHE_DIR = HERE / "audio_cache"
 SETTINGS_FILE = HERE / "audio_settings.json"
 TTS_SCRIPT = HERE / "tts_worker.ps1"
-PREFERRED_VOICES = ["Microsoft Zira Desktop", "Microsoft Aria", "Microsoft Jenny", "Microsoft David Desktop"]
+PREFERRED_VOICES = ["Microsoft David Desktop", "Microsoft Mark", "Microsoft Guy", "Microsoft Zira Desktop"]
 
 DEFAULTS = {
     "muted": False,
     "voice_volume": 0.9,        # 0..1
     "background_volume": 0.6,   # 0..1
-    "cooldown_seconds": 30,     # a member who leaves and returns sooner is not welcomed again
+    "cooldown_seconds": 0,      # 0 = welcome every arrival, even a quick return (seconds to wait before re-welcoming)
     "applause_seconds": 4.0,    # applause stays at full level this long, then fades out
     "fade_seconds": 1.5,        # ...over this long (fully quiet after roughly 5-6 s)
     "voice": "",                # force a specific installed Windows (SAPI) voice name
     "engine": "auto",           # auto = Piper voice if a model is present, else Windows voice; or "piper" / "sapi"
     "piper_model": "",          # path to a Piper .onnx voice; empty = first .onnx in assets/voices/
     "piper_length_scale": 1.1,  # >1 speaks slower and weightier, <1 faster
+    "piper_speaker": "",        # multi-speaker Piper voice: speaker name (e.g. "p251") or number
+    "piper_noise_scale": 0.667, # higher = more natural variation in tone, lower = flatter / more robotic
+    "piper_noise_w": 0.8,       # higher = more natural rhythm and timing
     "piper_pitch": 0.95,        # <1 deeper, >1 higher (simple resample; 1.0 = unchanged)
+    "sapi_rate": "-18%",        # Windows voice: slower, measured delivery (e.g. "-30%" .. "+20%")
+    "sapi_pitch": "-25%",       # Windows voice: lower pitch
+    "voice_depth": 0.6,         # 0..1 extra weight: slightly deeper resonance and low-end warmth (0 = off)
 }
 DUCK_LEVEL = 0.6  # background level while the voice is speaking, so the voice stays clearly on top
 
@@ -101,7 +107,7 @@ def find_applause():
     return APPLAUSE_FILE
 
 
-def polish_voice(data):
+def polish_voice(data, warmth=0.0):
     """Light studio treatment: trim silence, remove rumble, add presence, gentle compression and room."""
     lead = int(np.argmax(np.abs(data) > 0.01))
     data = data[max(lead - int(0.02 * SR), 0):]
@@ -112,6 +118,7 @@ def polish_voice(data):
     f = np.fft.rfftfreq(n, 1 / SR)
     curve = np.clip((f - 60) / 80, 0, 1)                       # high-pass below ~100 Hz
     curve *= 1 + 0.35 * np.exp(-((f - 3200) / 1400) ** 2)     # presence lift for clarity
+    curve *= 1 + 1.2 * warmth * np.exp(-((f - 180) / 120) ** 2)  # chest warmth for a deeper, fuller voice
     curve *= 1 - 0.30 * np.clip((f - 7000) / 3000, 0, 1)      # tame harsh sibilance
     data = np.fft.irfft(spec * curve, n)
     rng = np.random.default_rng(3)
@@ -150,6 +157,8 @@ class Speech:
         if engine == "sapi":
             return
         model = Path(self.cfg.get("piper_model") or "") if self.cfg.get("piper_model") else None
+        if model is not None and not model.is_absolute():
+            model = HERE / model          # relative paths in audio_settings.json are relative to the project folder
         if model is None:
             found = sorted((HERE / "assets" / "voices").glob("*.onnx"))
             model = found[0] if found else None
@@ -159,18 +168,35 @@ class Speech:
             return
         try:
             from piper import PiperVoice
+            self.speaker_id = self._speaker_id(model)
             self.piper = PiperVoice.load(str(model))
             self.piper_name = model.stem
             self.label = f"Piper voice ({model.stem})"
         except Exception as err:
             print("Piper unavailable, using the Windows voice:", err)
 
+    def _speaker_id(self, model):
+        """Number of the configured speaker in a multi-speaker voice (None for single-speaker voices)."""
+        want = str(self.cfg.get("piper_speaker", "")).strip()
+        if not want:
+            return None
+        if want.isdigit():
+            return int(want)
+        try:
+            with open(str(model) + ".json", encoding="utf-8") as f:
+                return json.load(f).get("speaker_id_map", {}).get(want)
+        except (OSError, ValueError):
+            return None
+
     def _piper_wav(self, text, out):
         ls = float(self.cfg.get("piper_length_scale", 1.1))
         try:
             from piper import SynthesisConfig
             with wave.open(str(out), "wb") as wf:
-                self.piper.synthesize_wav(text, wf, syn_config=SynthesisConfig(length_scale=ls))
+                self.piper.synthesize_wav(text, wf, syn_config=SynthesisConfig(
+                    speaker_id=getattr(self, "speaker_id", None), length_scale=ls,
+                    noise_scale=float(self.cfg.get("piper_noise_scale", 0.667)),
+                    noise_w_scale=float(self.cfg.get("piper_noise_w", 0.8))))
         except (ImportError, AttributeError, TypeError):  # older piper-tts API
             with wave.open(str(out), "wb") as wf:
                 self.piper.synthesize(text, wf)
@@ -187,7 +213,8 @@ class Speech:
             raise RuntimeError("speech helper did not start")
 
     def _ssml(self, text, voice):
-        inner = (f'<prosody rate="+8%" pitch="+12%" volume="loud">Welcome, '
+        rate, pitch = escape(str(self.cfg.get("sapi_rate", "-18%"))), escape(str(self.cfg.get("sapi_pitch", "-25%")))
+        inner = (f'<prosody rate="{rate}" pitch="{pitch}" volume="loud">Welcome,<break time="220ms"/>'
                  f'<emphasis level="moderate">{escape(text)}</emphasis>!</prosody>')
         if voice:
             inner = f'<voice name="{escape(voice)}">{inner}</voice>'
@@ -203,7 +230,9 @@ class Speech:
     def render(self, first_name):
         """Samples (mono float32, SR) for 'Welcome, <first_name>!', or None if speech is unavailable."""
         voice = self.voice
-        engine = f"piper:{self.piper_name}:{self.cfg.get('piper_length_scale')}" if self.piper else "sapi"
+        engine = (f"piper:{self.piper_name}:{getattr(self, 'speaker_id', None)}:{self.cfg.get('piper_length_scale')}"
+                  f":{self.cfg.get('piper_noise_scale')}:{self.cfg.get('piper_noise_w')}" if self.piper
+                  else f"sapi2:{self.cfg.get('sapi_rate')}:{self.cfg.get('sapi_pitch')}")
         key = hashlib.sha1(f"{engine}|{voice}|{first_name}".encode("utf-8")).hexdigest()[:16]
         path = CACHE_DIR / f"{key}.wav"
         with self.lock:
@@ -247,7 +276,11 @@ class Speech:
             pitch = float(self.cfg.get("piper_pitch", 1.0))
             if 0.7 <= pitch <= 1.3 and abs(pitch - 1) > 0.005:
                 data = np.interp(np.arange(0, len(data) - 1, pitch), np.arange(len(data)), data).astype(np.float32)
-        return polish_voice(data)
+        depth = min(max(float(self.cfg.get("voice_depth", 0.0)), 0.0), 1.0)
+        if depth > 0:  # lower the whole voice a little (also deepens the timbre), then add warmth in the polish
+            step = 1 - 0.08 * depth
+            data = np.interp(np.arange(0, len(data) - 1, step), np.arange(len(data)), data).astype(np.float32)
+        return polish_voice(data, depth)
 
     def _pick_voice(self):
         if not self.voice_name:

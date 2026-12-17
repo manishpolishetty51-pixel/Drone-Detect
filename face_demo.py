@@ -79,6 +79,12 @@ def register():
             if scale < 1:
                 img = cv2.resize(img, None, fx=scale, fy=scale)
             faces = faces_in(img)
+            if len(faces) == 0:  # hard photos (partly covered face): retry with a lower bar, registration only
+                detector.setScoreThreshold(0.5)
+                try:
+                    faces = faces_in(img)
+                finally:
+                    detector.setScoreThreshold(0.8)
             if len(faces) == 0:
                 print("No face found:", path.name)
                 continue
@@ -131,7 +137,6 @@ def set_fullscreen(on):
 def main():
     from audio_engine import AudioManager
     from dashboard import Dashboard
-    from jokes import JokeBook
     from members import MemberDirectory
 
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -148,7 +153,7 @@ def main():
     directory = MemberDirectory()
     audio = AudioManager()  # never raises: no device / missing files just means silent mode
     audio.prewarm([directory.spoken_name(n) for n in members])
-    dash = Dashboard(directory, JokeBook(), avatars, len(members), audio)
+    dash = Dashboard(directory, avatars, len(members), audio)
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(WINDOW, 1280, 720)
 
