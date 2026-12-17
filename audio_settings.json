@@ -1,0 +1,19 @@
+{
+  "muted": false,
+  "voice_volume": 0.9,
+  "background_volume": 0.6,
+  "cooldown_seconds": 30,
+  "applause_seconds": 4.0,
+  "fade_seconds": 1.5,
+  "voice": "",
+  "engine": "auto",
+  "piper_model": "assets/voices/en_GB-vctk-medium.onnx",
+  "piper_length_scale": 0.95,
+  "piper_speaker": "p251",
+  "piper_noise_scale": 0.667,
+  "piper_noise_w": 0.8,
+  "piper_pitch": 1.0,
+  "sapi_rate": "-12%",
+  "sapi_pitch": "-8%",
+  "voice_depth": 0.0
+}

@@ -1,0 +1,258 @@
+{
+  "Manish": {
+    "full_name": "Manish Polishetty",
+    "company": "Sample Tech Solutions"
+  },
+  "Aditya": {
+    "full_name": "Ar. K. Aditya Sainath",
+    "company": "Kridha Architects"
+  },
+  "Anant Agarwal": {
+    "full_name": "Anant Agrawal",
+    "company": "Kriti Computers"
+  },
+  "Chandu": {
+    "full_name": "Chandu",
+    "company": "Alumnx AI Labs"
+  },
+  "Jaya Laxmi": {
+    "full_name": "K. Jaya Lakshmi",
+    "company": "Raadhya Infrastructures"
+  },
+  "Nagarjuna": {
+    "full_name": "Kandula Nagarjuna",
+    "company": "Drivetech Engineering"
+  },
+  "Parameshwara Reddy": {
+    "full_name": "A. Parameswara Reddy",
+    "company": "KVGC"
+  },
+  "Sai Teja": {
+    "full_name": "Sai Teja Duggempudi",
+    "company": "Panchayat"
+  },
+  "Shivaprasad": {
+    "full_name": "Shivaprasad Allenki",
+    "company": "Hanvi"
+  },
+  "Sri Ram": {
+    "full_name": "Sri Ram",
+    "company": "Alumnx AI Labs"
+  },
+  "Sudarshana Babu": {
+    "full_name": "Sudarsana Babu Paramkusam",
+    "company": "Bajaj Life Insurance"
+  },
+  "Varun": {
+    "full_name": "Varun Thodupunuri",
+    "company": "Angy Electricals Pvt Ltd"
+  },
+  "Vijender": {
+    "full_name": "P Vijender Reddy",
+    "company": "Alumnx AI Labs"
+  },
+  "Aakash": {
+    "full_name": "Aakash Bakhai",
+    "company": "Bath Affair"
+  },
+  "Munira": {
+    "full_name": "Munira Jagannath",
+    "company": "U Foam Pvt. Ltd."
+  },
+  "Rahul": {
+    "full_name": "Rahul Battala",
+    "company": "Pixefy Technologies"
+  },
+  "Shubaash": {
+    "full_name": "Shubaash JV",
+    "company": "Advantaa Logix"
+  },
+  "Sravan Kumar": {
+    "full_name": "Sravan Kumar Danthalapally",
+    "company": "Progressive Retail"
+  },
+  "Srinivas": {
+    "full_name": "Srinivas Jakkula",
+    "company": "Truzon Solar"
+  },
+  "Ushakiron": {
+    "full_name": "Ushakiron Uchil",
+    "company": "Sairam"
+  },
+  "Abdul Wahaid": {
+    "full_name": "Mohammed Abdul Wahaid",
+    "company": "Gearz Carz Customz"
+  },
+  "Abhisekh": {
+    "full_name": "Abhishek",
+    "company": "Mercury Associates"
+  },
+  "Amarnadh Reddy": {
+    "full_name": "Amarnadh Reddy Simhadri",
+    "company": "Hyderabad Party Rentals"
+  },
+  "Anil Kumar": {
+    "full_name": "Anil Kumar Nallamala",
+    "company": "Max Interiors"
+  },
+  "Anusha": {
+    "full_name": "Anusha Soleti",
+    "company": "Sparta Cloud Solutions"
+  },
+  "Apurv": {
+    "full_name": "Apurv Malpani",
+    "company": "Malpani Plywood Traders"
+  },
+  "Arshidhha": {
+    "full_name": "Ashridhha B",
+    "company": "Advocate"
+  },
+  "Ashok": {
+    "full_name": "Srinivas Ashok Sangewar",
+    "company": "Texign Wall Texture"
+  },
+  "Baskar": {
+    "full_name": "C Baskar Babu",
+    "company": "Visa Plus Travel Services"
+  },
+  "Bhaskar": {
+    "full_name": "Bhaskar Nagubandi",
+    "company": "Essess Associates"
+  },
+  "Chandra Sekhar": {
+    "full_name": "Chandra Sekhar K",
+    "company": "Linkjet Packaging Solutions Pvt. Ltd."
+  },
+  "Charishma": {
+    "full_name": "Charishma Kolli",
+    "company": "Purple Curves Interior Design Studio"
+  },
+  "Daniel": {
+    "full_name": "Daniel Sandeep",
+    "company": "Communigate"
+  },
+  "Devendar": {
+    "full_name": "Devendar Rapelli",
+    "company": "Photocoffee"
+  },
+  "Ghousuddin": {
+    "full_name": "Mohd. Ghousuddin",
+    "company": "Lifts Trade Pvt Ltd"
+  },
+  "Gloria": {
+    "full_name": "Ms. Gloria Kondra",
+    "company": "Corporate Gifting"
+  },
+  "Janakiram": {
+    "full_name": "Janakiram Raghutu",
+    "company": "Codelite Labs"
+  },
+  "Manasa": {
+    "full_name": "Dr. A. Manasa",
+    "company": "Srishti Dental"
+  },
+  "Mohanambica": {
+    "full_name": "Mohanambica Mandalapu",
+    "company": "Exide Powerpoint"
+  },
+  "Nag": {
+    "full_name": "Nag Munagapati",
+    "company": "Lorvet"
+  },
+  "Naresh": {
+    "full_name": "Bhamidipati Naresh",
+    "company": "Sri Samprada Print Media"
+  },
+  "Peddi Srinivas": {
+    "full_name": "Peddi Srinivas",
+    "company": "Susheelaa Realty"
+  },
+  "Prakash": {
+    "full_name": "Prakash Jayaraman",
+    "company": "I Globus"
+  },
+  "Praveen Kumar": {
+    "full_name": "Kamisetty Praveen Kumar",
+    "company": "TPS Capital Securities LLP"
+  },
+  "Raghavendra": {
+    "full_name": "Raghavendra Reddy Adapa",
+    "company": "Vishwaksen Group"
+  },
+  "Rajeev": {
+    "full_name": "Rajeev Chandra Ravulapati",
+    "company": "Appspace Innovation Pvt. Ltd."
+  },
+  "Raviteja Kadiam": {
+    "full_name": "Raviteja Kadiam",
+    "company": "VerticalReality Design Studio"
+  },
+  "Raviteja": {
+    "full_name": "Raviteja Parinam",
+    "company": "A3 Advisors LLP"
+  },
+  "Santosh Kumar": {
+    "full_name": "Santosh Kumar Soma",
+    "company": "S3 Concept Constructions"
+  },
+  "Shivani": {
+    "full_name": "A. Shivani Reddy",
+    "company": "Absolute Water Technologies"
+  },
+  "Siddardha": {
+    "full_name": "Siddardha Renduchintala",
+    "company": "Mountain Vibes Research Services OPC Private Limited"
+  },
+  "Sreekar": {
+    "full_name": "Sreekar Reddy",
+    "company": "PR Sutra"
+  },
+  "Srinath": {
+    "full_name": "Srinath Rathi",
+    "company": "Home360"
+  },
+  "Sudhakar Reddy": {
+    "full_name": "Sudhakar Reddy",
+    "company": "Top 10 Restaurant"
+  },
+  "Sunil": {
+    "full_name": "Sunil Koppavarapu",
+    "company": "Logiclabs Technologies"
+  },
+  "Swathi": {
+    "full_name": "Swathi Shagarlamudi",
+    "company": "Reeya Lifestyle"
+  },
+  "Vani": {
+    "full_name": "Vani Madap",
+    "company": "Erudite Web Solutions"
+  },
+  "Venu": {
+    "full_name": "Venu Pawar",
+    "company": "Dhanadhara Wealth Advisory"
+  },
+  "Vijay Kumar": {
+    "full_name": "Vijay Kumar Kaja",
+    "company": "Doorfit Hardware Solutions"
+  },
+  "Vimal": {
+    "full_name": "Vimal Dasari",
+    "company": "Design Walls"
+  },
+  "Vinod Kumar": {
+    "full_name": "Vinod Kumar Sharma",
+    "company": "Aditya Birla Capital Ltd Franchise"
+  },
+  "Vishnu": {
+    "full_name": "Vishnu Murthy",
+    "company": "Visu Technologies Private Limited"
+  },
+  "Yadav": {
+    "full_name": "J K Yadav",
+    "company": "Maruthi Infrasys India Pvt Ltd"
+  },
+  "Yogesh": {
+    "full_name": "Yogesh Dhanpal",
+    "company": "VR Learning Pvt. Ltd."
+  }
+}

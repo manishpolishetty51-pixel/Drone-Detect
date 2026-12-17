@@ -10,6 +10,7 @@ import queue
 import subprocess
 import threading
 import time
+import urllib.request
 import wave
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -133,6 +134,31 @@ def polish_voice(data, warmth=0.0):
     return data.astype(np.float32)
 
 
+def fetch_voice(model):
+    """Download a Piper voice (and its .json) from the public piper-voices collection when it is missing.
+    The file name decides what is fetched, e.g. en_GB-vctk-medium.onnx -> en/en_GB/vctk/medium/."""
+    parts = model.stem.split("-")
+    if len(parts) < 3:
+        return False
+    lang, voice, quality = parts[0], "-".join(parts[1:-1]), parts[-1]
+    base = (f"https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+            f"{lang.split('_')[0]}/{lang}/{voice}/{quality}/{model.stem}")
+    try:
+        model.parent.mkdir(parents=True, exist_ok=True)
+        for suffix in (".onnx.json", ".onnx"):
+            target = model.parent / (model.stem + suffix)
+            if target.exists():
+                continue
+            print(f"Downloading voice file {target.name} (first run only)...")
+            tmp = target.with_name(target.name + ".part")
+            urllib.request.urlretrieve(base + suffix, tmp)
+            tmp.replace(target)
+        return True
+    except Exception as err:
+        print("Could not download the voice, using the Windows voice instead:", err)
+        return False
+
+
 class Speech:
     """Offline speech through a long-lived PowerShell/System.Speech helper, with a WAV cache."""
 
@@ -159,6 +185,8 @@ class Speech:
         model = Path(self.cfg.get("piper_model") or "") if self.cfg.get("piper_model") else None
         if model is not None and not model.is_absolute():
             model = HERE / model          # relative paths in audio_settings.json are relative to the project folder
+        if model is not None and not model.exists():
+            fetch_voice(model)
         if model is None:
             found = sorted((HERE / "assets" / "voices").glob("*.onnx"))
             model = found[0] if found else None
