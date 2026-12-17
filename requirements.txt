@@ -1,0 +1,5 @@
+opencv-python>=4.9
+numpy>=1.26
+pillow>=10.0
+sounddevice>=0.4
+piper-tts>=1.2
